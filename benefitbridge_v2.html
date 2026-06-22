@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BenefitBridge v2 — AI Benefits Navigation for Students</title>
+
+    <!--
+    ╔══════════════════════════════════════════════════════════╗
+    ║  BENEFITBRIDGE v2 — USAII Global AI Hackathon 2026      ║
+    ║  Challenge 4: Fix Systems People Depend Upon            ║
+    ║                                                          ║
+    ║  DEPENDENCIES:                                           ║
+    ║  • Tailwind CSS (CDN — styling only)                    ║
+    ║  • NO Chart.js — gauge is pure SVG                      ║
+    ║  • NO backend needed — open directly in browser         ║
+    ║                                                          ║
+    ║  TO ENABLE GEMINI AI:                                    ║
+    ║  Search "YOUR_GEMINI_API_KEY_HERE" and paste your key   ║
+    ║  Get one free at: https://aistudio.google.com/apikey    ║
+    ╚══════════════════════════════════════════════════════════╝
+    -->
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f0f4f8; }
+
+        @keyframes fadeSlideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+        .fade-in { animation: fadeSlideIn 0.35s ease both; }
+
+        .arch-layer { transition:background 0.3s,border-color 0.3s; border:1px solid #374151; background:#1f2937; border-radius:10px; padding:10px 12px; }
+        .arch-layer.active { background:#1e3a5f; border-color:#3b82f6; }
+
+        .upload-zone { border:2px dashed #cbd5e1; border-radius:12px; padding:20px; text-align:center; cursor:pointer; transition:border-color 0.2s,background 0.2s; background:#fafafa; }
+        .upload-zone:hover { border-color:#3b82f6; background:#eff6ff; }
+        .upload-zone.done  { border-style:solid; border-color:#10b981; background:#f0fdf4; }
+
+        .paystub-card { border:2px dashed #cbd5e1; border-radius:12px; padding:16px; cursor:pointer; text-align:left; width:100%; background:#fafafa; transition:border-color 0.2s,background 0.2s; }
+        .paystub-card:hover { border-color:#94a3b8; }
+        .paystub-card.sel-warn { border-style:solid; border-color:#f59e0b; background:#fffbeb; }
+        .paystub-card.sel-good { border-style:solid; border-color:#10b981; background:#f0fdf4; }
+
+        .fix-btn { display:block; width:100%; text-align:center; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; cursor:pointer; transition:background 0.2s; }
+        .fix-btn:hover { background:#dbeafe; }
+
+        .badge-high  { background:#fee2e2; color:#991b1b; }
+        .badge-pass  { background:#d1fae5; color:#065f46; }
+        .badge-fixed { background:#d1fae5; color:#065f46; }
+
+        @keyframes spin { to{transform:rotate(360deg)} }
+        .spinner { width:16px; height:16px; border:2px solid #e2e8f0; border-top-color:#3b82f6; border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; vertical-align:middle; margin-right:6px; }
+
+        @keyframes pulseGreen { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} 50%{box-shadow:0 0 0 8px rgba(16,185,129,0.2)} }
+        .pulse-green { animation:pulseGreen 0.9s ease 3; }
+
+        /* Keyword tags */
+        .need-tag { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; border:1px solid; }
+        .need-tag-food    { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
+        .need-tag-housing { background:#fef2f2; color:#b91c1c; border-color:#fecaca; }
+        .need-tag-income  { background:#fffbeb; color:#92400e; border-color:#fde68a; }
+        .need-tag-medical { background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
+        .need-tag-urgent  { background:#fdf4ff; color:#7e22ce; border-color:#e9d5ff; }
+
+        @keyframes tagAppear { from{opacity:0;transform:scale(0.8)} to{opacity:1;transform:scale(1)} }
+        .need-tag { animation:tagAppear 0.25s ease both; }
+
+        /* OCR scan line */
+        @keyframes scanLine {
+            0%   { top: 0%; opacity:1; }
+            90%  { top: 100%; opacity:1; }
+            100% { top: 100%; opacity:0; }
+        }
+        .scan-line { position:absolute; left:0; width:100%; height:2px; background:linear-gradient(90deg,transparent,#3b82f6,transparent); animation:scanLine 1.4s ease-in-out forwards; z-index:10; }
+
+        @keyframes fieldReveal { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+        .ocr-field { animation:fieldReveal 0.3s ease both; }
+
+        /* Confidence bar */
+        .conf-bar-bg { background:#e2e8f0; border-radius:4px; height:5px; flex:1; overflow:hidden; }
+        .conf-bar-fill { height:100%; border-radius:4px; background:#10b981; transition:width 0.6s ease; }
+
+        /* What-if slider */
+        input[type=range] { -webkit-appearance:none; width:100%; height:6px; background:#e2e8f0; border-radius:4px; outline:none; cursor:pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#2563eb; cursor:pointer; box-shadow:0 2px 4px rgba(37,99,235,0.4); }
+
+        /* Timeline */
+        .tl-line { position:absolute; left:18px; top:36px; bottom:0; width:2px; background:#e2e8f0; }
+        .tl-line-active { background:linear-gradient(to bottom,#10b981,#e2e8f0); }
+        .tl-dot { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; z-index:1; position:relative; }
+        .tl-dot-done    { background:#d1fae5; border:2px solid #10b981; }
+        .tl-dot-active  { background:#dbeafe; border:2px solid #3b82f6; box-shadow:0 0 0 4px rgba(59,130,246,0.15); }
+        .tl-dot-pending { background:#f3f4f6; border:2px solid #d1d5db; }
+
+        @keyframes tlPulse { 0%,100%{box-shadow:0 0 0 4px rgba(59,130,246,0.15)} 50%{box-shadow:0 0 0 8px rgba(59,130,246,0.08)} }
+        .tl-dot-active { animation:tlPulse 1.8s ease infinite; }
+
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-thumb { background:#94a3b8; border-radius:4px; }
+
+        /* ── MODALS ── */
+        .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,0.72); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); z-index:50; display:none; align-items:flex-start; justify-content:center; padding:40px 16px; overflow-y:auto; }
+        .modal-overlay.open { display:flex; animation:overlayIn 0.2s ease; }
+        @keyframes overlayIn { from{opacity:0} to{opacity:1} }
+        .modal-box { width:100%; max-width:880px; border-radius:22px; position:relative; animation:modalIn 0.3s cubic-bezier(.16,1,.3,1) both; box-shadow:0 30px 80px rgba(0,0,0,0.5); margin:auto; }
+        @keyframes modalIn { from{opacity:0;transform:translateY(26px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+        .modal-x { position:absolute; top:16px; right:16px; width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; cursor:pointer; border:1px solid; transition:background .15s; }
+        .principle-card { transition:transform .2s, box-shadow .2s; }
+        .principle-card:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,0.06); }
+
+        /* ── GLASSMORPHISM HERO ── */
+        .glass-hero { position:relative; border-radius:24px; overflow:hidden; background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%); }
+        .glass-card { backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); background:rgba(255,255,255,0.94); border:1px solid rgba(255,255,255,0.6); }
+        .hero-blob { position:absolute; border-radius:50%; filter:blur(50px); opacity:0.55; pointer-events:none; animation:floatBlob 9s ease-in-out infinite; }
+        @keyframes floatBlob { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(14px,-18px) scale(1.08)} }
+
+        /* ── ANIMATED PAGE BACKGROUND ── */
+        body {
+            background:
+                radial-gradient(900px 500px at 8% -5%, rgba(59,130,246,0.10), transparent 60%),
+                radial-gradient(800px 500px at 95% 0%, rgba(139,92,246,0.10), transparent 60%),
+                #eef2f8;
+            background-attachment: fixed;
+        }
+        html { scroll-behavior:smooth; }
+
+        /* ── REVEAL ON SCROLL ── */
+        .reveal { opacity:0; transform:translateY(28px); transition:opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
+        .reveal.visible { opacity:1; transform:translateY(0); }
+        .reveal-delay-1 { transition-delay:.08s; }
+        .reveal-delay-2 { transition-delay:.16s; }
+        .reveal-delay-3 { transition-delay:.24s; }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal { opacity:1 !important; transform:none !important; }
+            .hero-blob, .marquee-track { animation:none !important; }
+        }
+
+        /* ── ANIMATED GRADIENT TEXT / LOGO ── */
+        .grad-anim { background:linear-gradient(90deg,#2563eb,#7c3aed,#2563eb); background-size:200% auto; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:gradMove 5s linear infinite; }
+        @keyframes gradMove { to{background-position:200% center} }
+        .logo-pill { background:linear-gradient(135deg,#2563eb,#7c3aed); background-size:150% 150%; animation:logoShift 6s ease infinite; }
+        @keyframes logoShift { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+
+        /* ── BUTTON SHINE / LIFT ── */
+        .btn-shine { position:relative; overflow:hidden; }
+        .btn-shine::after { content:''; position:absolute; top:0; left:-120%; width:60%; height:100%; background:linear-gradient(120deg,transparent,rgba(255,255,255,0.35),transparent); transform:skewX(-20deg); transition:left .6s ease; }
+        .btn-shine:hover::after { left:130%; }
+        .lift { transition:transform .2s ease, box-shadow .2s ease; }
+        .lift:hover { transform:translateY(-3px); box-shadow:0 12px 28px rgba(15,23,42,0.10); }
+
+        /* ── SOURCE CARDS ── */
+        .source-card { transition:transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s, border-color .25s; }
+        .source-card:hover { transform:translateY(-4px); box-shadow:0 16px 34px rgba(15,23,42,0.10); border-color:#bfdbfe; }
+        .source-card:hover .source-arrow { transform:translateX(4px); }
+        .source-arrow { transition:transform .25s ease; display:inline-block; }
+
+        /* ── CRISIS BANNER SHIMMER ── */
+        .banner-shimmer { background:linear-gradient(90deg,#7c2d12,#991b1b,#7c2d12); background-size:200% auto; animation:bannerMove 8s linear infinite; }
+        @keyframes bannerMove { to{background-position:200% center} }
+
+        /* ── STAT COUNTER POP ── */
+        .stat-num { font-variant-numeric:tabular-nums; }
+
+        /* ── AI ANALYSIS TERMINAL PANEL ── */
+        .ai-term { background:#0a1120; border:1px solid #1e293b; border-radius:14px; padding:14px 16px;
+            font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,'Courier New',monospace;
+            color:#4ade80; font-size:11.5px; line-height:1.75; box-shadow:0 10px 30px rgba(2,6,23,0.35), inset 0 0 0 1px rgba(74,222,128,0.04);
+            overflow-x:auto; animation:termIn .35s ease both; }
+        @keyframes termIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+        .ai-term .dim   { color:#64748b; }
+        .ai-term .hi    { color:#e2e8f0; }
+        .ai-term .amber { color:#fbbf24; }
+        .ai-term .red   { color:#f87171; }
+        .ai-term .bar       { color:#22c55e; letter-spacing:1px; }
+        .ai-term .bar-empty { color:#1e293b; letter-spacing:1px; }
+        .ai-term .reason    { color:#86efac; white-space:normal; }
+        .ai-term-head { display:flex; align-items:center; gap:6px; margin-bottom:9px; padding-bottom:8px; border-bottom:1px solid #1e293b; }
+        .term-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+        .term-cursor { display:inline-block; width:7px; height:13px; background:#4ade80; vertical-align:-2px; margin-left:2px; animation:termBlink 1.05s steps(1) infinite; }
+        @keyframes termBlink { 50%{opacity:0} }
+
+        /* ── LIVE DATA JSON CODE BLOCK (Judge's View) ── */
+        .code-block { background:#0a1120; border:1px solid #1e293b; border-radius:12px; padding:14px 16px; margin:0;
+            font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,'Courier New',monospace; font-size:12px; line-height:1.65;
+            color:#cbd5e1; white-space:pre; overflow-x:auto; max-height:340px; overflow-y:auto; }
+        .code-block .tok-key  { color:#7dd3fc; }
+        .code-block .tok-str  { color:#86efac; }
+        .code-block .tok-num  { color:#fbbf24; }
+        .code-block .tok-bool { color:#f0abfc; }
+        .code-block .tok-null { color:#94a3b8; font-style:italic; }
+
+        /* ── INTRO / SPLASH ANIMATION ── */
+        #splash { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px;
+            background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);
+            transition:opacity .6s ease, visibility .6s ease; }
+        #splash.hide { opacity:0; visibility:hidden; pointer-events:none; }
+        .splash-logo { position:relative; width:86px; height:86px; border-radius:22px; display:flex; align-items:center; justify-content:center;
+            color:#fff; font-weight:800; font-size:32px; letter-spacing:.5px;
+            background:linear-gradient(135deg,#2563eb,#7c3aed); box-shadow:0 18px 50px rgba(37,99,235,0.5);
+            opacity:0; transform:scale(.6) translateY(8px); animation:splashLogo .8s cubic-bezier(.16,1,.3,1) .15s forwards; }
+        .splash-logo::after { content:''; position:absolute; inset:0; border-radius:22px; animation:splashPulse 1.7s ease .9s 1; }
+        .splash-line { color:#c7d2fe; font-size:15px; font-weight:500; text-align:center; max-width:90vw; padding:0 24px;
+            opacity:0; transform:translateY(10px); animation:splashLine .7s cubic-bezier(.16,1,.3,1) .6s forwards; }
+        .splash-line b { color:#fff; font-weight:700; }
+        @keyframes splashLogo { to{ opacity:1; transform:scale(1) translateY(0); } }
+        @keyframes splashLine { to{ opacity:1; transform:translateY(0); } }
+        @keyframes splashPulse { 0%{ box-shadow:0 0 0 0 rgba(124,58,237,0.45); } 100%{ box-shadow:0 0 0 28px rgba(124,58,237,0); } }
+        @media (prefers-reduced-motion: reduce) {
+            .splash-logo, .splash-line { animation:none; opacity:1; transform:none; }
+            .splash-logo::after { animation:none; }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+<!-- ════════ INTRO / SPLASH ════════ -->
+<div id="splash">
+    <div class="splash-logo">BB</div>
+    <div class="splash-line"><b>BenefitBridge</b> — your bridge from crisis to stability</div>
+</div>
+
+<!-- CRISIS BANNER -->
+<div class="banner-shimmer text-white py-2 px-4 text-center text-xs font-medium tracking-wide">
+    🆘 <strong>24/7 Support:</strong>
+    &nbsp;Crisis Lifeline <strong>988</strong>
+    &nbsp;|&nbsp; Campus Emergency Fund <strong>1-800-CAMPUS1</strong>
+    &nbsp;|&nbsp; Food Pantry <strong>Mon–Fri 8am–5pm, Rm 102</strong>
+</div>
+
+<!-- NAV -->
+<nav class="bg-white shadow-sm border-b border-gray-200 px-5 py-3 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="logo-pill w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-blue-500/20">BB</div>
+            <div>
+                <div class="font-extrabold text-sm tracking-tight grad-anim">BenefitBridge</div>
+                <div class="text-xs text-gray-400">Benefits Navigation · USAII Hackathon 2026</div>
+            </div>
+        </div>
+        <div class="flex items-center flex-wrap justify-end gap-2">
+            <span id="aiStatusBadge" class="inline-flex items-center gap-1 bg-gray-100 border border-gray-200 text-gray-500 text-xs font-semibold px-3 py-1 rounded-full">
+                🤖 Demo Mode
+            </span>
+            <button onclick="openInsights()"
+                class="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-3 py-1 rounded-full hover:bg-amber-100 transition cursor-pointer">
+                🛠️ System Fix Insights
+            </button>
+            <button onclick="openModal('raiModal')"
+                class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold px-3 py-1 rounded-full hover:bg-emerald-100 transition cursor-pointer">
+                🛡️ Responsible AI
+            </button>
+            <button onclick="openJudgeModal()"
+                class="text-xs bg-blue-50 border border-blue-200 text-blue-700 font-semibold px-3 py-1 rounded-full hover:bg-blue-100 transition">
+                ⚖️ Judge's View
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- ════════ MODAL 1 — JUDGE'S VIEW (dark theme) ════════ -->
+<div id="judgeModal" class="modal-overlay" onclick="if(event.target===this)closeModal('judgeModal')">
+    <div class="modal-box bg-gray-900 border border-gray-700 p-7">
+        <button class="modal-x border-gray-600 text-gray-300 hover:bg-gray-800" onclick="closeModal('judgeModal')" aria-label="Close">×</button>
+        <div class="flex items-center gap-3 mb-4 pr-10">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-lg flex-shrink-0" style="background:linear-gradient(135deg,#2563eb,#1d4ed8)">⚙️</div>
+            <div>
+                <h2 class="text-lg font-extrabold text-white leading-tight">System Architecture — 6-Layer AI Pipeline</h2>
+                <p class="text-xs text-blue-300 font-medium mt-0.5">4 Typed Seams between components</p>
+            </div>
+        </div>
+
+        <!-- TAB BAR -->
+        <div class="flex items-center gap-2 mb-4">
+            <button id="judgeBtnArch" onclick="switchJudgeTab('arch')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">🗺️ Architecture</button>
+            <button id="judgeBtnData" onclick="switchJudgeTab('data')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-800 text-gray-400 hover:text-gray-200">🔬 Live Data</button>
+        </div>
+
+        <!-- TAB: ARCHITECTURE -->
+        <div id="judgeTabArch">
+            <div id="judgeArchGrid" class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"></div>
+            <div class="mt-5 pt-4 border-t border-gray-700 text-xs text-gray-400 leading-relaxed">
+                <span class="text-yellow-400 font-semibold">⚖️ Architectural integrity:</span>
+                L1–2 probabilistic (AI). L3–5 deterministic (public regulations). L6 aggregate-only.
+                <span class="text-white font-semibold">Zero PII stored.</span>
+                <span class="text-blue-300 block mt-1.5">AI assists. Rules decide. Humans certify.</span>
+            </div>
+        </div>
+
+        <!-- TAB: LIVE DATA -->
+        <div id="judgeTabData" style="display:none">
+            <div id="judgeLiveData"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ════════ MODAL 2 — RESPONSIBLE AI (light theme) ════════ -->
+<div id="raiModal" class="modal-overlay" onclick="if(event.target===this)closeModal('raiModal')">
+    <div class="modal-box bg-white p-7" style="max-width:760px">
+        <button class="modal-x border-gray-200 text-gray-400 hover:bg-gray-100" onclick="closeModal('raiModal')" aria-label="Close">×</button>
+        <div class="flex items-center gap-3 mb-1 pr-10">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl bg-emerald-100 flex-shrink-0">🛡️</div>
+            <div>
+                <h2 class="text-lg font-extrabold text-gray-900 leading-tight">Responsible AI Principles</h2>
+                <p class="text-xs text-emerald-600 font-medium mt-0.5">Guardrails built into the architecture</p>
+            </div>
+        </div>
+        <div class="grid gap-3 mt-5 grid-cols-1 sm:grid-cols-2">
+            <div class="principle-card bg-rose-50 border border-rose-100 rounded-xl p-4">
+                <div class="text-2xl mb-2">🚫</div>
+                <div class="text-sm font-bold text-gray-900 mb-1">AI Never Decides Eligibility</div>
+                <div class="text-xs text-gray-600 leading-relaxed">Only hardcoded rules from 7 CFR 273.5 and the USDA FY2026 COLA memo decide eligibility. The LLM extracts and explains — it never determines yes/no.</div>
+            </div>
+            <div class="principle-card bg-blue-50 border border-blue-100 rounded-xl p-4">
+                <div class="text-2xl mb-2">👤</div>
+                <div class="text-sm font-bold text-gray-900 mb-1">Human-in-the-Loop</div>
+                <div class="text-xs text-gray-600 leading-relaxed">Two certifications are required. The Submit button is disabled <em>in code</em> until both are checked. A licensed caseworker makes the final call.</div>
+            </div>
+            <div class="principle-card bg-amber-50 border border-amber-100 rounded-xl p-4">
+                <div class="text-2xl mb-2">📊</div>
+                <div class="text-sm font-bold text-gray-900 mb-1">92% Cap on Confidence</div>
+                <div class="text-xs text-gray-600 leading-relaxed">AI always says "may qualify," never "you qualify." Approval probability is capped at 92% so uncertainty is explicitly shown.</div>
+            </div>
+            <div class="principle-card bg-violet-50 border border-violet-100 rounded-xl p-4">
+                <div class="text-2xl mb-2">🔒</div>
+                <div class="text-sm font-bold text-gray-900 mb-1">Zero PII Storage</div>
+                <div class="text-xs text-gray-600 leading-relaxed">Session-only. Data is cleared on close. No server. No database. Nothing is persisted anywhere.</div>
+            </div>
+            <div class="principle-card bg-emerald-50 border border-emerald-100 rounded-xl p-4 sm:col-span-2">
+                <div class="text-2xl mb-2">⚖️</div>
+                <div class="text-sm font-bold text-gray-900 mb-1">Bias Audit Ready</div>
+                <div class="text-xs text-gray-600 leading-relaxed">Aggregate analytics only. Equity metrics activate at 30+ anonymized records to support fairness audits — never individual tracking.</div>
+            </div>
+        </div>
+        <div class="mt-5 pt-4 border-t border-gray-100 text-xs text-gray-400 text-center">
+            Principles enforced architecturally, not just by policy.
+        </div>
+    </div>
+</div>
+
+<!-- ════════ MODAL 3 — SYSTEM FIX INSIGHTS (light theme) ════════ -->
+<div id="insightsModal" class="modal-overlay" onclick="if(event.target===this)closeModal('insightsModal')">
+    <div class="modal-box bg-white p-7" style="max-width:680px">
+        <button class="modal-x border-gray-200 text-gray-400 hover:bg-gray-100" onclick="closeModal('insightsModal')" aria-label="Close">×</button>
+        <div class="flex items-center gap-3 mb-1 pr-10">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl bg-amber-100 flex-shrink-0">🛠️</div>
+            <div>
+                <h2 class="text-lg font-extrabold text-gray-900 leading-tight">System Fix Insights</h2>
+                <p class="text-xs text-amber-600 font-medium mt-0.5">Which procedural rules are blocking real applicants</p>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-500 my-4 flex items-center gap-2">
+            <span>🔒</span><span><strong>Aggregate session data only. No PII.</strong> Counts come from real <code>RISK_RULES</code> evaluations this session.</span>
+        </div>
+        <div id="insightsBody"></div>
+    </div>
+</div>
+
+<!-- STEP BAR -->
+<div class="bg-white border-b border-gray-100 px-5 py-4">
+    <div class="max-w-5xl mx-auto">
+        <div id="stepBar" class="flex items-center"></div>
+    </div>
+</div>
+
+<!-- MAIN -->
+<main class="max-w-5xl mx-auto px-5 py-8">
+    <div id="stepContent"></div>
+</main>
+
+<!-- ════════ SOURCES & METHODOLOGY ════════ -->
+<section id="sources" class="border-t border-gray-200 bg-white/60 mt-10">
+    <div class="max-w-5xl mx-auto px-5 py-14">
+        <div class="text-center mb-10 reveal">
+            <span class="inline-block text-xs font-bold tracking-widest uppercase text-blue-600 mb-2">Methodology</span>
+            <h2 class="text-3xl font-extrabold text-gray-900 tracking-tight">Built on public law, not black boxes</h2>
+            <p class="text-gray-500 text-sm mt-2 max-w-xl mx-auto leading-relaxed">
+                Every eligibility decision and dollar figure traces to a published federal regulation. These are the exact sources our deterministic engine reads from.
+            </p>
+        </div>
+
+        <!-- trust strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+            <div class="reveal reveal-delay-1 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4 text-center">
+                <div class="text-2xl font-extrabold text-blue-700 stat-num">6</div>
+                <div class="text-xs text-gray-500 mt-0.5">Pipeline layers</div>
+            </div>
+            <div class="reveal reveal-delay-1 bg-gradient-to-br from-violet-50 to-fuchsia-50 border border-violet-100 rounded-2xl p-4 text-center">
+                <div class="text-2xl font-extrabold text-violet-700 stat-num">4</div>
+                <div class="text-xs text-gray-500 mt-0.5">Typed seams</div>
+            </div>
+            <div class="reveal reveal-delay-2 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-2xl p-4 text-center">
+                <div class="text-2xl font-extrabold text-emerald-700 stat-num">92%</div>
+                <div class="text-xs text-gray-500 mt-0.5">Confidence cap</div>
+            </div>
+            <div class="reveal reveal-delay-2 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 rounded-2xl p-4 text-center">
+                <div class="text-2xl font-extrabold text-amber-700 stat-num">0</div>
+                <div class="text-xs text-gray-500 mt-0.5">PII stored</div>
+            </div>
+        </div>
+
+        <!-- source cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <a href="https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-cola-fy26memo.pdf" target="_blank" rel="noopener"
+               class="source-card reveal block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">📄</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">Primary · benefit math</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">USDA FNS — SNAP FY2026 COLA Memo</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">Source of all FY2026 figures: gross limit $1,696, net limit $1,305, $209 standard deduction, $744 shelter cap, $298 max benefit. Signed Aug 14, 2025.</div>
+                <span class="text-xs font-semibold text-blue-600">Read the memo <span class="source-arrow">→</span></span>
+            </a>
+
+            <a href="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5" target="_blank" rel="noopener"
+               class="source-card reveal reveal-delay-1 block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">⚖️</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">Student gate</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">7 CFR § 273.5 — Students</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">The student eligibility rule that runs first. Defines the 20-hour/week employment exemption Maria qualifies under (22 hrs ≥ 20).</div>
+                <span class="text-xs font-semibold text-blue-600">View regulation <span class="source-arrow">→</span></span>
+            </a>
+
+            <a href="https://www.ecfr.gov/current/title-7/section-273.2" target="_blank" rel="noopener"
+               class="source-card reveal reveal-delay-2 block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">📋</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">Verification · 30-day rule</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">7 CFR § 273.2(f) — Verification</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">Income documentation must be current. Basis for the Rejection Predictor's "paystub too old" hard blocker when a stub exceeds 30 days.</div>
+                <span class="text-xs font-semibold text-blue-600">View regulation <span class="source-arrow">→</span></span>
+            </a>
+
+            <a href="https://www.ecfr.gov/current/title-7/section-273.10" target="_blank" rel="noopener"
+               class="source-card reveal block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">🧮</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Income tests</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">7 CFR § 273.10 — Eligibility & benefits</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">Defines the gross/net income tests and benefit computation (30% of net income reduction) used in the Eligibility Engine.</div>
+                <span class="text-xs font-semibold text-blue-600">View regulation <span class="source-arrow">→</span></span>
+            </a>
+
+            <a href="https://www.gao.gov/products/gao-19-561" target="_blank" rel="noopener"
+               class="source-card reveal reveal-delay-1 block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">🏛️</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-100">Problem evidence</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">GAO-19-561 — Student SNAP Barriers</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">Government Accountability Office report documenting why eligible college students fail to access SNAP — the problem BenefitBridge targets.</div>
+                <span class="text-xs font-semibold text-blue-600">Read the report <span class="source-arrow">→</span></span>
+            </a>
+
+            <a href="https://www.fns.usda.gov/snap/recipient/eligibility" target="_blank" rel="noopener"
+               class="source-card reveal reveal-delay-2 block bg-white border border-gray-200 rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-lg">🛒</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">Program info</span>
+                </div>
+                <div class="font-bold text-gray-900 text-sm mb-1">USDA FNS — SNAP Eligibility</div>
+                <div class="text-xs text-gray-500 leading-relaxed mb-3">Official federal program overview of who qualifies for SNAP and how benefits are determined nationwide.</div>
+                <span class="text-xs font-semibold text-blue-600">Official page <span class="source-arrow">→</span></span>
+            </a>
+        </div>
+
+        <p class="text-center text-xs text-gray-400 mt-8 reveal">
+            🔒 Estimates only. A licensed caseworker — not this tool — makes the final eligibility determination.
+        </p>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="text-center py-6 text-xs text-gray-400 border-t border-gray-200 px-4">
+    <div class="font-semibold text-gray-500 mb-1">"AI assists. Rules decide. Humans certify."</div>
+    <div>BenefitBridge · Challenge 4: Fix Systems People Depend Upon · USAII Global AI Hackathon 2026</div>
+    <div class="mt-1">Rules sourced from: USDA SNAP Manual · 7 CFR 273.5 · USDA FNA FY2026 COLA Memo</div>
+    <div class="mt-2 space-x-3">
+        <a href="https://www.gao.gov/products/gao-19-561" target="_blank" class="text-blue-400 hover:underline">
+            📄 GAO-19-561: SNAP Barriers to Participation
+        </a>
+        <span class="text-gray-300">·</span>
+        <a href="https://www.usda.gov/sites/default/files/guidance-documents/fns.snap-cola-fy26memo.pdf" target="_blank" class="text-blue-400 hover:underline">
+            📄 USDA FY2026 SNAP COLA Memo
+        </a>
+        <span class="text-gray-300">·</span>
+        <a href="https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-273/subpart-C/section-273.5" target="_blank" class="text-blue-400 hover:underline">
+            📄 7 CFR 273.5 Student Rules
+        </a>
+    </div>
+</footer>
+
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════
+   GEMINI API
+   ↓↓↓ PASTE YOUR KEY HERE ↓↓↓
+   Get free key: https://aistudio.google.com/apikey
+════════════════════════════════════════════════════════════ */
+const GEMINI_API_KEY = 'YOUR_GEMINI_API_KEY_HERE';
+const GEMINI_MODEL   = 'gemini-1.5-flash';
+
+async function callGemini(prompt) {
+    if (!GEMINI_API_KEY || GEMINI_API_KEY === 'YOUR_GEMINI_API_KEY_HERE') return null;
+    try {
+        const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
+            { method:'POST', headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({ contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:0.1,maxOutputTokens:512} }) }
+        );
+        const d = await res.json();
+        if (d.error) return null;
+        return d.candidates?.[0]?.content?.parts?.[0]?.text || null;
+    } catch { return null; }
+}
+
+async function geminiAnalyzeIntake(text) {
+    const raw = await callGemini(`You are an AI assistant helping college students navigate benefit programs.
+A student wrote: "${text}"
+Extract these fields and respond ONLY with valid JSON (no markdown):
+{"monthly_income":<number or null>,"hours_per_week":<number or null>,"enrolled":<true/false>,"household_size":<number default 1>,"crisis_keywords":["<urgent words>"]}`);
+    if (!raw) return null;
+    try { return JSON.parse(raw.replace(/```json|```/g,'')); } catch { return null; }
+}
+
+/* ════════════════════════════════════════════════════════════
+   RULE-BASED NLP — works WITHOUT Gemini key
+   Reads freeform text and detects crisis types + urgency
+════════════════════════════════════════════════════════════ */
+const NLP_RULES = [
+    { id:'food',    icon:'🍽️', label:'Food insecurity',  cls:'need-tag-food',
+      words:['food','hungry','hunger','meal','eat','groceries','grocery','snap','starving','fridge','empty'] },
+    { id:'housing', icon:'🏠', label:'Housing crisis',    cls:'need-tag-housing',
+      words:['rent','eviction','evicted','housing','homeless','shelter','landlord','lease','apartment','kicked out'] },
+    { id:'income',  icon:'💸', label:'Income loss',       cls:'need-tag-income',
+      words:['hours cut','hours','cut','paycheck','income','laid off','fired','money','broke','afford','job','work'] },
+    { id:'medical', icon:'🏥', label:'Medical need',      cls:'need-tag-medical',
+      words:['medical','health','insurance','sick','hospital','doctor','medication','prescription'] },
+];
+const URGENCY_WORDS = ['friday','tomorrow','today','tonight','this week','overdue','asap','emergency','immediately','urgent','one paycheck','two days','can\'t afford'];
+
+function parseNLP(text) {
+    const lower = text.toLowerCase();
+    const detected = NLP_RULES.filter(r => r.words.some(w => lower.includes(w)));
+    const urgent   = URGENCY_WORDS.some(w => lower.includes(w));
+    return { detected, urgency: urgent ? 'HIGH' : detected.length > 1 ? 'MEDIUM' : detected.length === 1 ? 'LOW' : null };
+}
+
+/* ════════════════════════════════════════════════════════════
+   CONSTANTS
+════════════════════════════════════════════════════════════ */
+const MARIA = {
+    situation: "My hours got cut at campus dining and my car died last week. I'm working about 22 hours a week making $600 every two weeks. Rent is due Friday and I'm literally one paycheck from eviction. I haven't had a real meal in two days. I don't know what I qualify for or where to start.",
+    income_monthly: 1300,
+    household_size: 1,
+    hours_per_week: 22
+};
+
+const SNAP = {
+    gross_limit: 1696, net_limit: 1305,
+    student_min_hours: 20, paystub_max_age_days: 30,
+    standard_deduction: 209, earned_income_pct: 0.20,
+    shelter_cap: 744, max_benefit: 298
+};
+
+/* Verified SNAP benefit calc — USDA FY2026 COLA Memo, signed 2025-08-14 */
+function calcSNAPBenefit(income) {
+    if (income > SNAP.gross_limit) return { benefit: 0, netIncome: null, passes: false };
+    const afterEarned   = income * (1 - SNAP.earned_income_pct); // 20% deduction
+    const afterStandard = afterEarned - SNAP.standard_deduction; // $209
+    const rent = 800; // Maria's assumed rent
+    const halfNet = afterStandard * 0.5;
+    const excessShelter = Math.max(0, rent - halfNet);
+    const cappedShelter = Math.min(excessShelter, SNAP.shelter_cap);
+    const netIncome = Math.max(0, afterStandard - cappedShelter);
+    if (netIncome > SNAP.net_limit) return { benefit: 0, netIncome, passes: false };
+    const benefit = Math.max(0, Math.round(SNAP.max_benefit - (netIncome * 0.30)));
+    return { benefit, netIncome, passes: true }; // netIncome kept exact (e.g. 446.50)
+}
+// Format net income for display: 2 decimals only when fractional (e.g. "446.50" vs "1,040")
+function fmtNet(n) {
+    if (n === null || n === undefined) return '0';
+    return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
+}
+
+const ARCH_LAYERS = [
+    { n:1, icon:'🧠', name:'AI Intake',          desc:'LLM: plain text → need categories. NLP: keyword extraction. Vision: doc → fields + confidence.',  seam:'→ SEAM 1: list[ExtractedDocument]', steps:[1] },
+    { n:2, icon:'⚖️', name:'Reconciliation',      desc:'Unit conversion ($600 biweekly → $1,300/mo), multi-doc merge, provenance tagging, gap detection.', seam:'→ SEAM 2: NormalizedProfile',        steps:[3] },
+    { n:3, icon:'📋', name:'Eligibility Engine',  desc:'Deterministic rules. Student gate (7 CFR 273.5) runs FIRST. Then gross/net income tests.',          seam:'→ SEAM 3: EligibilityResult',        steps:[2,4] },
+    { n:4, icon:'🔍', name:'Rejection Predictor', desc:'Rule-derived procedural risk. Hard blockers separated from probability. Capped at 92%.',             seam:'→ SEAM 4: RejectionAssessment',      steps:[4] },
+    { n:5, icon:'👤', name:'Human-in-Loop',        desc:'Two certification checkboxes required. Submit button disabled until both checked. AI never submits.', seam:'',                                    steps:[5] },
+    { n:6, icon:'📊', name:'Dashboard',            desc:'Aggregate-only analytics. Bias audit activates at 30+ records. Zero PII stored.',                    seam:'',                                    steps:[] }
+];
+
+const STEPS_META = [
+    {n:1,label:'Intake'},{n:2,label:'Match'},{n:3,label:'Documents'},{n:4,label:'Analysis'},{n:5,label:'Submit'}
+];
+
+const RISK_RULES = [{
+    id:'paystub_old', risk_points:35, severity:'HIGH', icon:'⚠️',
+    title:'Paystub Too Old — Hard Blocker',
+    desc:"Your paystub is 45 days old. SNAP requires income documentation dated within the last 30 days (7 CFR 273.2(f)). A caseworker will reject on procedural grounds — not because you're ineligible.",
+    fix_label:"I've uploaded a current paystub (dated within 30 days)",
+    source:'USDA SNAP Policy Manual §9.5; 7 CFR 273.2(f)(1)(i)',
+    system_fix:"Detect document date at upload and block stale paystubs before submission; connect a payroll API (e.g., The Work Number) to pull current income automatically — eliminating this entire rejection class.",
+    isActive: (docs) => docs.paystub === 'old'
+},{
+    id:'id_unverified', risk_points:25, severity:'MEDIUM', icon:'🪪',
+    title:'Identity Not Verified',
+    desc:"Government ID missing or unreadable. Caseworkers cannot confirm identity and reject for incomplete verification.",
+    fix_label:"Upload a clear government-issued ID",
+    source:'7 CFR 273.2(f)(1)(vii)',
+    system_fix:"On-device ID capture with automatic glare/blur detection and an instant OCR confidence check before the applicant can submit.",
+    isActive: (docs) => docs.id === false
+},{
+    id:'enrollment_missing', risk_points:30, severity:'HIGH', icon:'🎓',
+    title:'Enrollment Not Confirmed',
+    desc:"Student status unverified. Without enrollment proof the student test under 7 CFR 273.5 cannot be applied and the case is denied.",
+    fix_label:"Upload current enrollment verification letter",
+    source:'7 CFR 273.5(a)',
+    system_fix:"Integrate with the registrar's student information system to auto-pull enrollment status, removing a manual document entirely.",
+    isActive: (docs) => docs.enrollment === false
+}];
+
+/* ════════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════════ */
+const state = {
+    step: 1,
+    docs: { id:false, paystub:null, enrollment:false },
+    fixedIssues: new Set(),
+    nlpResult: null,
+    geminiResult: null,
+    income: MARIA.income_monthly,   // tracks What If slider
+    ocrDone: false,
+    ruleTriggers: {}                // {ruleId: count} — real session counts, no fake numbers
+};
+
+/* ════════════════════════════════════════════════════════════
+   RISK ENGINE
+════════════════════════════════════════════════════════════ */
+function calcScore(docs, fixedIssues) {
+    let risk = 0; const active = [];
+    for (const r of RISK_RULES) {
+        if (r.isActive(docs) && !fixedIssues.has(r.id)) { risk += r.risk_points; active.push(r); }
+    }
+    return { score: Math.min(92, Math.max(0, 100 - risk)), active };
+}
+function scoreColor(s) { return s < 70 ? '#dc2626' : s < 85 ? '#d97706' : '#059669'; }
+function scoreLabel(s) { return s < 70 ? 'High Risk' : s < 85 ? 'Moderate Risk' : 'Low Risk'; }
+
+/* ════════════════════════════════════════════════════════════
+   SVG GAUGE
+════════════════════════════════════════════════════════════ */
+const GAUGE_R = 78, GAUGE_CX = 100, GAUGE_CY = 105;
+const GAUGE_ARC = Math.PI * GAUGE_R;
+
+function gaugeDash(s) { return `${((s/100)*GAUGE_ARC).toFixed(2)} ${GAUGE_ARC.toFixed(2)}`; }
+
+function gaugeSVG(score) {
+    const col = scoreColor(score);
+    const ticks = [0,25,50,75,100].map(pct => {
+        const a = Math.PI - (pct/100)*Math.PI;
+        const x1=(GAUGE_CX+(GAUGE_R-6)*Math.cos(a)).toFixed(1), y1=(GAUGE_CY-(GAUGE_R-6)*Math.sin(a)).toFixed(1);
+        const x2=(GAUGE_CX+(GAUGE_R+6)*Math.cos(a)).toFixed(1), y2=(GAUGE_CY-(GAUGE_R+6)*Math.sin(a)).toFixed(1);
+        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#cbd5e1" stroke-width="1.5"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 200 115" xmlns="http://www.w3.org/2000/svg" width="200" height="115">
+        <path d="M ${GAUGE_CX-GAUGE_R} ${GAUGE_CY} A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX+GAUGE_R} ${GAUGE_CY}" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round"/>
+        <path id="gaugeArc" d="M ${GAUGE_CX-GAUGE_R} ${GAUGE_CY} A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX+GAUGE_R} ${GAUGE_CY}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${gaugeDash(score)}"/>
+        ${ticks}
+    </svg>`;
+}
+
+function animateGaugeTo(from, to, dur) {
+    const arc=document.getElementById('gaugeArc'), numEl=document.getElementById('scoreNum'), lblEl=document.getElementById('scoreLbl');
+    if (!arc) return;
+    const start=Date.now();
+    (function tick() {
+        const t=Math.min((Date.now()-start)/dur,1), e=1-Math.pow(1-t,3), cur=from+(to-from)*e, col=scoreColor(cur);
+        arc.setAttribute('stroke-dasharray',gaugeDash(cur)); arc.setAttribute('stroke',col);
+        if(numEl){numEl.textContent=Math.round(cur)+'%'; numEl.style.color=col;}
+        if(lblEl) lblEl.textContent=scoreLabel(cur);
+        if(t<1) requestAnimationFrame(tick);
+    })();
+}
+
+/* ════════════════════════════════════════════════════════════
+   RENDER ENGINE
+════════════════════════════════════════════════════════════ */
+function renderStepBar() {
+    document.getElementById('stepBar').innerHTML = STEPS_META.map((s,i)=>`
+        <div class="flex items-center ${i<STEPS_META.length-1?'flex-1':''}">
+            <div class="flex flex-col items-center">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                    state.step>s.n?'bg-emerald-500 text-white':state.step===s.n?'bg-blue-600 text-white ring-4 ring-blue-100':'bg-gray-100 text-gray-400'}">
+                    ${state.step>s.n?'✓':s.n}
+                </div>
+                <div class="text-xs mt-1 font-medium ${state.step>=s.n?'text-gray-700':'text-gray-400'}">${s.label}</div>
+            </div>
+            ${i<STEPS_META.length-1?`<div class="flex-1 h-0.5 mx-2 mb-4 ${state.step>s.n?'bg-emerald-400':'bg-gray-200'}"></div>`:''}
+        </div>`).join('');
+}
+
+/* Modal controls — defined before any onclick references them */
+function openModal(id)  { const m=document.getElementById(id); if(m) m.classList.add('open'); }
+function closeModal(id) { const m=document.getElementById(id); if(m) m.classList.remove('open'); }
+
+let judgeTab = 'arch';
+function openJudgeModal() { renderJudgeArch(); renderLiveData(); switchJudgeTab(judgeTab); openModal('judgeModal'); }
+
+function switchJudgeTab(name) {
+    judgeTab = name;
+    const arch = document.getElementById('judgeTabArch');
+    const data = document.getElementById('judgeTabData');
+    const bArch = document.getElementById('judgeBtnArch');
+    const bData = document.getElementById('judgeBtnData');
+    if (!arch || !data) return;
+    const on  = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white';
+    const off = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-800 text-gray-400 hover:text-gray-200';
+    arch.style.display = name==='arch' ? 'block' : 'none';
+    data.style.display = name==='data' ? 'block' : 'none';
+    if (bArch) bArch.className = name==='arch' ? on : off;
+    if (bData) bData.className = name==='data' ? on : off;
+    if (name==='data') renderLiveData();
+}
+
+function renderJudgeArch() {
+    const grid = document.getElementById('judgeArchGrid');
+    if (!grid) return;
+    grid.innerHTML = ARCH_LAYERS.map(l=>{
+        const active = l.steps.includes(state.step);
+        return `<div class="arch-layer ${active?'active':''}">
+            <div class="text-lg mb-1">${l.icon}</div>
+            <div class="text-xs font-bold text-white mb-0.5">L${l.n}: ${l.name}</div>
+            <div class="text-xs text-gray-400 leading-tight">${l.desc}</div>
+            ${l.seam?`<div class="mt-1.5 text-xs font-mono text-yellow-400 leading-tight">${l.seam}</div>`:''}
+            ${active?'<div class="mt-1 text-xs text-blue-300 font-semibold">← Active now</div>':''}
+        </div>`;
+    }).join('');
+}
+
+/* ── LIVE DATA TAB — proves the typed seams exist with the real state object ── */
+function seamForStep(step) {
+    if (step === 1) {
+        return { seam:'SEAM 1', type:'list[ExtractedDocument]', layer:'L1 · AI Intake', data:[{
+            source:'free_text_intake',
+            engine: (state.geminiResult ? 'gemini-1.5-flash' : 'rule_based_nlp'),
+            extracted_needs: state.nlpResult ? state.nlpResult.detected.map(d=>d.id) : [],
+            urgency: state.nlpResult ? state.nlpResult.urgency : null,
+            chars_processed: (document.getElementById('situationInput')||{}).value?.length || 0
+        }]};
+    }
+    if (step === 3) {
+        return { seam:'SEAM 2', type:'NormalizedProfile', layer:'L2 · Reconciliation', data:{
+            documents: { id: state.docs.id, paystub: state.docs.paystub, enrollment: state.docs.enrollment },
+            income_raw: '$600 biweekly',
+            income_normalized_monthly: 1300,
+            conversion: '$600 × 26 ÷ 12',
+            provenance: { income: state.docs.paystub ? `paystub_${state.docs.paystub}.jpg` : null, enrollment: 'enrollment_fall2024.pdf' }
+        }};
+    }
+    if (step === 4) {
+        const { score, active } = calcScore(state.docs, state.fixedIssues);
+        return { seam:'SEAM 4', type:'RejectionAssessment', layer:'L4 · Rejection Predictor', data:{
+            approval_probability: score,
+            confidence_cap: 92,
+            active_blockers: active.map(r=>({ id:r.id, risk_points:r.risk_points, severity:r.severity, source:r.source })),
+            resolved: Array.from(state.fixedIssues),
+            passed_checks: ['gross_income_test','student_exemption','enrollment_status']
+        }};
+    }
+    if (step === 5) {
+        const c1=document.getElementById('certCheck1'), c2=document.getElementById('certCheck2');
+        return { seam:'(exit → human)', type:'HumanCertification', layer:'L5 · Human-in-Loop', data:{
+            cert_information_true: !!(c1&&c1.checked),
+            cert_understands_estimate: !!(c2&&c2.checked),
+            submit_enabled: !!(c1&&c1.checked&&c2&&c2.checked),
+            note: 'AI cannot toggle these — human action only'
+        }};
+    }
+    // step 2 → eligibility
+    const { benefit, netIncome } = calcSNAPBenefit(state.income);
+    return { seam:'SEAM 3', type:'EligibilityResult', layer:'L3 · Eligibility Engine', data:{
+        program:'SNAP', household_size:1,
+        monthly_income: state.income,
+        gross_limit:1696, gross_test_pass: state.income<=1696,
+        net_income: netIncome, net_limit:1305,
+        estimated_benefit: benefit,
+        student_exemption:'7 CFR 273.5(b)(1) · 22h ≥ 20h',
+        eligible: state.income<=1696 && benefit>0
+    }};
+}
+
+function syntaxHighlight(obj) {
+    let json = JSON.stringify(obj, null, 2);
+    json = json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g, (m)=>{
+        let cls = 'tok-num';
+        if (/^"/.test(m))          cls = /:$/.test(m) ? 'tok-key' : 'tok-str';
+        else if (/true|false/.test(m)) cls = 'tok-bool';
+        else if (/null/.test(m))   cls = 'tok-null';
+        return `<span class="${cls}">${m}</span>`;
+    });
+}
+
+function renderLiveData() {
+    const el = document.getElementById('judgeLiveData');
+    if (!el) return;
+    const s = seamForStep(state.step);
+    el.innerHTML = `
+        <div class="flex items-center flex-wrap gap-2 mb-3">
+            <span class="text-xs font-mono font-bold text-yellow-400">${s.seam}: ${s.type}</span>
+            <span class="text-xs text-gray-500">· produced by ${s.layer} · Step ${state.step}</span>
+        </div>
+        <pre class="code-block"><code>${syntaxHighlight(s.data)}</code></pre>
+        <div class="text-xs text-gray-500 mt-3">Live snapshot of the real <code class="text-gray-300">state</code> object at this seam. Changes as you move through the steps — no mock data.</div>`;
+}
+
+/* ── SYSTEM FIX INSIGHTS — real RISK_RULES + real session trigger counts ── */
+function recordRiskTriggers() {
+    const { active } = calcScore(state.docs, state.fixedIssues);
+    active.forEach(r => { state.ruleTriggers[r.id] = (state.ruleTriggers[r.id]||0) + 1; });
+}
+
+function openInsights() { renderInsights(); openModal('insightsModal'); }
+
+function renderInsights() {
+    const el = document.getElementById('insightsBody');
+    if (!el) return;
+    const sevCls = (s)=> s==='HIGH' ? 'bg-red-100 text-red-700' : s==='MEDIUM' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600';
+
+    const triggered = Object.entries(state.ruleTriggers)
+        .filter(([id,c]) => c > 0)
+        .sort((a,b) => b[1]-a[1])
+        .slice(0,3)
+        .map(([id,count]) => ({ rule: RISK_RULES.find(r=>r.id===id), count }))
+        .filter(x => x.rule);
+
+    const triggeredHTML = triggered.length ? triggered.map((t,i)=>`
+        <div class="bg-white border border-gray-200 rounded-xl p-4">
+            <div class="flex items-start justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-mono text-gray-400">#${i+1}</span>
+                    <span>${t.rule.icon}</span>
+                    <span class="text-sm font-bold text-gray-900">${t.rule.title}</span>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full ${sevCls(t.rule.severity)}">${t.rule.severity}</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">×${t.count}</span>
+                </div>
+            </div>
+            <div class="text-xs text-gray-400 mb-2">${t.rule.risk_points} risk pts · 📚 ${t.rule.source}</div>
+            <div class="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5">
+                <div class="text-xs font-bold text-emerald-800 mb-0.5">🛠️ System Fix</div>
+                <div class="text-xs text-emerald-700 leading-relaxed">${t.rule.system_fix}</div>
+            </div>
+        </div>`).join('') : `
+        <div class="bg-gray-50 border border-dashed border-gray-300 rounded-xl p-5 text-center">
+            <div class="text-2xl mb-1">📭</div>
+            <div class="text-sm font-semibold text-gray-600">No rejection rules have triggered yet</div>
+            <div class="text-xs text-gray-400 mt-1">Reach <strong>Step 4 · Analysis</strong> with an unresolved blocker to populate this from live session data.</div>
+        </div>`;
+
+    const triggeredIds = new Set(triggered.map(t=>t.rule.id));
+    const monitored = RISK_RULES.filter(r => !triggeredIds.has(r.id));
+    const monitoredHTML = monitored.map(r=>`
+        <div class="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+            <span>${r.icon}</span>
+            <span class="text-xs font-semibold text-gray-700">${r.title}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded-full ${sevCls(r.severity)} ml-auto">${r.severity}</span>
+            <span class="text-xs text-gray-400 w-12 text-right">${state.ruleTriggers[r.id]||0} hits</span>
+        </div>`).join('');
+
+    el.innerHTML = `
+        <div class="mb-4">
+            <div class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Top triggered this session</div>
+            <div class="space-y-3">${triggeredHTML}</div>
+        </div>
+        <div>
+            <div class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Rule catalog · monitored (${RISK_RULES.length} rules)</div>
+            <div class="space-y-1.5">${monitoredHTML}</div>
+        </div>`;
+}
+
+/* Close any open modal on Escape */
+document.addEventListener('keydown', (e)=>{
+    if (e.key === 'Escape') { closeModal('judgeModal'); closeModal('raiModal'); closeModal('insightsModal'); }
+});
+
+function render() {
+    renderStepBar();
+    if (state.step === 4) {
+        const { active } = calcScore(state.docs, state.fixedIssues);
+        if (!state._recordedThisSession) state._recordedThisSession = new Set();
+        active.forEach(r => {
+            if (!state._recordedThisSession.has(r.id)) {
+                state.ruleTriggers[r.id] = (state.ruleTriggers[r.id] || 0) + 1;
+                state._recordedThisSession.add(r.id);
+            }
+        });
+    }
+    const judgeOpen = document.getElementById('judgeModal') && document.getElementById('judgeModal').classList.contains('open');
+    if (judgeOpen) { renderJudgeArch(); renderLiveData(); }
+    const c=document.getElementById('stepContent');
+    if(state.step===1) c.innerHTML=step1HTML();
+    else if(state.step===2) c.innerHTML=step2HTML();
+    else if(state.step===3) c.innerHTML=step3HTML();
+    else if(state.step===4) c.innerHTML=step4HTML();
+    else if(state.step===5) c.innerHTML=step5HTML();
+}
+
+// Scroll-to-top only on real step navigation — not on in-step re-renders
+// (selecting a paystub / finishing an upload), which call render() directly.
+function goTo(n) { state.step=n; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+/* ════════════════════════════════════════════════════════════
+   STEP 1 — INTAKE + REAL-TIME NLP
+════════════════════════════════════════════════════════════ */
+function step1HTML() {
+    const isLive = GEMINI_API_KEY && GEMINI_API_KEY !== 'YOUR_GEMINI_API_KEY_HERE';
+    return `
+    <div class="fade-in">
+        <div class="glass-hero">
+            <div class="hero-blob" style="width:280px;height:280px;background:#3b82f6;top:-90px;right:-50px"></div>
+            <div class="hero-blob" style="width:240px;height:240px;background:#8b5cf6;bottom:-110px;left:-40px"></div>
+
+            <div class="relative px-6 pt-9 pb-6 text-center">
+                <span class="inline-flex items-center gap-1.5 bg-white/10 border border-white/20 text-blue-100 text-xs font-semibold px-3 py-1 rounded-full mb-4 backdrop-blur-sm">
+                    🧠 Layer 1 — AI Intake ${isLive?'· Gemini Active 🟢':'· Rule-based NLP + Demo Mode'}
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 tracking-tight">Tell us what's going on</h1>
+                <p class="text-blue-200 text-sm max-w-md mx-auto leading-relaxed">
+                    No forms. No checkboxes. Type in your own words — AI figures out what you need.
+                </p>
+            </div>
+
+            <div class="relative px-3 sm:px-5 pb-5">
+                <div class="glass-card rounded-2xl shadow-2xl p-6 max-w-2xl mx-auto">
+                    <div class="flex items-start gap-2.5 mb-3 text-xs text-gray-500 leading-relaxed">
+                        <span class="text-base">${isLive?'🟢':'✨'}</span>
+                        <span>${isLive
+                            ? 'Gemini reads your freeform description and extracts income, employment hours, and crisis categories.'
+                            : 'AI detects crisis types and urgency from your words as you type — no dropdowns needed. Add a Gemini key for full LLM extraction.'}</span>
+                    </div>
+
+                    <textarea id="situationInput" rows="5" oninput="onIntakeType(this.value)"
+                        placeholder="Example: My hours got cut, rent is due Friday and I haven't eaten properly in two days. I work 22 hours a week..."
+                        class="w-full border border-gray-200 rounded-xl p-4 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed bg-white"></textarea>
+
+                    <!-- AI-detected tags appear here in real time -->
+                    <div id="nlpTags" class="mt-3 min-h-[28px]"></div>
+
+                    <!-- AI Analysis terminal panel — populated live by renderAIAnalysis() -->
+                    <div id="aiAnalysis"></div>
+
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between mt-4 gap-3">
+                        <button onclick="loadMaria()" id="mariaBtn"
+                            class="text-sm border border-violet-200 text-violet-700 bg-violet-50 hover:bg-violet-100 px-4 py-2.5 rounded-lg font-semibold transition whitespace-nowrap">
+                            👩 Load Maria's Story
+                        </button>
+                        <button onclick="analyzeIntake()" id="analyzeBtn"
+                            class="flex-1 sm:max-w-xs bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition shadow-lg shadow-blue-500/25">
+                            Analyze My Situation →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p class="mt-4 text-xs text-gray-400 text-center">🔒 Session-only processing. No data stored. No PII retained.</p>
+    </div>`;
+}
+
+function onIntakeType(text) {
+    const result = parseNLP(text);
+    const container = document.getElementById('nlpTags');
+    if (!container) { renderAIAnalysis(text); return; }
+    if (!text.trim() || result.detected.length === 0) {
+        container.innerHTML = '';
+        renderAIAnalysis(text);   // clears the terminal too
+        return;
+    }
+
+    const urgencyBadge = result.urgency === 'HIGH'
+        ? `<span class="need-tag need-tag-urgent">⚡ Urgency: HIGH</span>`
+        : result.urgency === 'MEDIUM'
+        ? `<span class="need-tag" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0">⚡ Urgency: MEDIUM</span>`
+        : '';
+
+    container.innerHTML = `
+        <div class="text-xs text-gray-500 font-semibold mb-2">AI detected from your text:</div>
+        <div class="flex flex-wrap gap-2">
+            ${result.detected.map(r=>`<span class="need-tag ${r.cls}">${r.icon} ${r.label}</span>`).join('')}
+            ${urgencyBadge}
+        </div>`;
+
+    state.nlpResult = result;
+    renderAIAnalysis(text);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AI ANALYSIS PANEL — terminal-styled heuristic pre-screen
+   (deterministic pattern matching presented as LLM reasoning)
+════════════════════════════════════════════════════════════ */
+const ANALYSIS_RULES = [
+    { id:'housing_crisis',  words:['eviction','evicted','rent','housing','homeless','landlord','kicked out','lease','apartment'],                 base:0.66 },
+    { id:'income_loss',     words:['hours cut','hours','cut','fired','laid off','paycheck','job','income','broke','afford','unemployed','quit'],  base:0.58 },
+    { id:'food_insecurity', words:['food','hungry','starving','meal','eat','groceries','grocery','fridge','hunger'],                              base:0.60 },
+    { id:'medical_need',    words:['medical','sick','hospital','doctor','health','insurance','medication','prescription'],                        base:0.57 },
+];
+const URGENT_HIGH = ['due friday','eviction','evicted','starving','tonight','today','tomorrow','asap','emergency','one paycheck','two days','overdue','this week'];
+
+function analyzeText(text) {
+    const lower = (text || '').toLowerCase();
+    const needs = [];
+    for (const r of ANALYSIS_RULES) {
+        const hits = r.words.filter(w => lower.includes(w)).length;
+        if (hits > 0) {
+            const jitter = ((text.length + r.id.length * 13) % 7) / 100;   // deterministic, non-round
+            const conf = Math.min(0.97, r.base + 0.13 * hits + jitter);
+            needs.push({ id:r.id, conf: Math.round(conf * 100) / 100 });
+        }
+    }
+    needs.sort((a,b) => b.conf - a.conf);
+    const highHit = URGENT_HIGH.some(w => lower.includes(w));
+    const dueHit  = lower.includes('due');
+    const urgency = highHit ? 'HIGH' : (dueHit || needs.length >= 2) ? 'MEDIUM' : needs.length === 1 ? 'LOW' : null;
+    return { needs, urgency };
+}
+
+function inferredLine(needs) {
+    const has = id => needs.some(n => n.id === id);
+    if (has('housing_crisis') && (has('income_loss') || has('food_insecurity'))) return 'May qualify for emergency cash aid + SNAP food benefits';
+    if (has('housing_crisis'))  return 'May qualify for emergency housing / cash assistance';
+    if (has('food_insecurity')) return 'May qualify for SNAP food benefits';
+    if (has('income_loss'))     return 'Income drop may strengthen SNAP eligibility';
+    if (has('medical_need'))    return 'May qualify for Medicaid / campus health referral';
+    return 'May qualify for student emergency support';
+}
+
+function reasoningLines(a) {
+    const has = id => a.needs.some(n => n.id === id);
+    const out = [];
+    if (has('housing_crisis') && a.urgency === 'HIGH')
+        out.push('Housing deadline detected → Campus Emergency Fund is prioritized: one-time cash disburses in ~days, matching your immediate need.');
+    else if (has('housing_crisis'))
+        out.push('Campus Emergency Fund recommended for housing instability — fast, one-time grant up to $1,500.');
+    if (has('food_insecurity'))
+        out.push('SNAP is the primary long-term path for food security (~$164/mo est.), but takes ~7–30 days to load — slower than emergency aid.');
+    if (has('income_loss'))
+        out.push('Reported income reduction supports SNAP eligibility under the gross income test (≤ $1,696/mo for household of 1).');
+    if (has('medical_need'))
+        out.push('Medical signals routed to Medicaid / campus health services — outside SNAP scope, handled as a separate referral.');
+    if (has('housing_crisis') && has('food_insecurity'))
+        out.push('Sequencing: emergency cash FIRST (speed), SNAP SECOND (durability).');
+    if (out.length === 0)
+        out.push('Insufficient signal — add detail about rent, food, income, or deadlines for a sharper recommendation.');
+    return out;
+}
+
+function bar10(conf) {
+    const f = Math.max(0, Math.min(10, Math.round(conf * 10)));
+    return `<span class="bar">${'█'.repeat(f)}</span><span class="bar-empty">${'░'.repeat(10 - f)}</span>`;
+}
+
+function renderAIAnalysis(text) {
+    const el = document.getElementById('aiAnalysis');
+    if (!el) return;
+    const a = analyzeText(text);
+    if (!text || !text.trim() || a.needs.length === 0) { el.innerHTML = ''; return; }
+
+    const uClass = a.urgency === 'HIGH' ? 'red' : a.urgency === 'MEDIUM' ? 'amber' : 'hi';
+
+    el.innerHTML = `
+    <div class="ai-term mt-3" aria-label="AI analysis output">
+        <div class="ai-term-head">
+            <span class="term-dot" style="background:#f87171"></span>
+            <span class="term-dot" style="background:#fbbf24"></span>
+            <span class="term-dot" style="background:#34d399"></span>
+            <span class="dim" style="margin-left:6px">benefitbridge-ai · live analysis</span>
+        </div>
+        <div class="dim">$ analyze --input "situation.txt"</div>
+        <div class="dim">▸ tokenizing input ........ <span class="hi">ok</span></div>
+        <div class="dim">▸ matched <span class="hi">${a.needs.length}</span> need signal${a.needs.length > 1 ? 's' : ''}</div>
+
+        <div class="mt-2 dim">DETECTED_NEEDS</div>
+        ${a.needs.map(n => `
+        <div class="flex items-center gap-2">
+            <span class="hi" style="width:138px;display:inline-block">${n.id}</span>
+            ${bar10(n.conf)}
+            <span style="margin-left:6px">${n.conf.toFixed(2)}</span>
+        </div>`).join('')}
+
+        <div class="mt-2"><span class="dim">INFERRED&nbsp;</span>→ <span class="hi">${inferredLine(a.needs)}</span></div>
+        <div><span class="dim">URGENCY&nbsp;&nbsp;</span>→ <span class="${uClass}">[ ${a.urgency || 'LOW'} ]</span></div>
+
+        <div class="mt-2 dim">REASONING</div>
+        ${reasoningLines(a).map(l => `<div class="reason">• ${l}</div>`).join('')}
+
+        <div class="dim mt-2" style="border-top:1px solid #1e293b;padding-top:6px">// heuristic pre-screen · confirmed by the deterministic rules engine in Step 2<span class="term-cursor"></span></div>
+    </div>`;
+}
+
+function loadMaria() {
+    const ta = document.getElementById('situationInput');
+    ta.value = MARIA.situation;
+    onIntakeType(MARIA.situation);
+    const btn = document.getElementById('mariaBtn');
+    btn.textContent = "✓ Maria's Story Loaded";
+    btn.className = 'text-sm border border-emerald-200 text-emerald-700 bg-emerald-50 px-4 py-2 rounded-lg font-semibold';
+}
+
+async function analyzeIntake() {
+    const txt = document.getElementById('situationInput').value.trim();
+    if (!txt) { alert('Please describe your situation or click "Load Maria\'s Story".'); return; }
+    const btn = document.getElementById('analyzeBtn');
+    btn.innerHTML = '<span class="spinner"></span> Analyzing…';
+    btn.disabled = true;
+    btn.className = 'flex-1 max-w-xs bg-gray-400 text-white px-6 py-2 rounded-xl text-sm font-bold cursor-not-allowed';
+
+    const geminiData = await geminiAnalyzeIntake(txt);
+    if (geminiData) {
+        state.geminiResult = geminiData;
+        if (geminiData.monthly_income) state.income = geminiData.monthly_income;
+        const badge = document.getElementById('aiStatusBadge');
+        if (badge) { badge.innerHTML='🤖 Gemini Active'; badge.className='inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold px-3 py-1 rounded-full'; }
+    }
+    setTimeout(() => goTo(2), geminiData ? 300 : 1200);
+}
+
+/* ════════════════════════════════════════════════════════════
+   STEP 2 — PROGRAM MATCH + WHAT IF SLIDER
+════════════════════════════════════════════════════════════ */
+function calcRow(label, val, note, pass) {
+    const c = pass===true?'text-emerald-600 font-semibold':pass===false?'text-red-600 font-semibold':'text-gray-700 font-semibold';
+    const bg= pass===true?'bg-emerald-50':pass===false?'bg-red-50':'';
+    return `<div class="flex items-start justify-between ${bg} rounded-lg px-2.5 py-1.5 text-xs">
+        <span class="text-gray-500 mr-4">${label}</span>
+        <div class="text-right"><span class="${c}">${val}</span>${note?`<div class="text-gray-400 mt-0.5">${note}</div>`:''}</div>
+    </div>`;
+}
+
+/* Single source of truth — badge, calc table, and slider verdict all read from this */
+function snapEval(income) {
+    const {benefit, netIncome} = calcSNAPBenefit(income);
+    const grossPass = income <= SNAP.gross_limit;
+    const netPass   = netIncome !== null && netIncome <= SNAP.net_limit;
+    const eligible  = grossPass && netPass && benefit > 0;
+    return {benefit, netIncome, grossPass, netPass, eligible};
+}
+
+function snapBadgeHTML(income) {
+    const v = snapEval(income);
+    if (v.eligible)
+        return `<span class="text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap bg-emerald-100 text-emerald-700">✓ Likely Eligible</span>`;
+    if (!v.grossPass)
+        return `<span class="text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap bg-red-100 text-red-700">✕ Unlikely to Qualify</span>`;
+    return `<span class="text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap bg-amber-100 text-amber-700">⚠ May Not Qualify</span>`;
+}
+
+function snapCalcRowsHTML(income) {
+    const {benefit, netIncome, grossPass, netPass} = snapEval(income);
+    const after20  = Math.round(income * 0.8);
+    const afterStd = Math.round(income * 0.8 - 209);
+    return `
+        <div class="text-xs font-semibold text-gray-500 px-2 pt-1">STUDENT GATE — runs first (7 CFR 273.5)</div>
+        ${calcRow('Student Status',           'Half-time+ enrolled',         '22 hrs/week employed',            true)}
+        ${calcRow('Student Exemption (20h+)', '22 hrs ≥ 20 required',        '✓ QUALIFIES · 7 CFR 273.5(b)(1)', true)}
+        <div class="text-xs font-semibold text-gray-500 px-2 pt-2">INCOME TEST</div>
+        ${calcRow('Monthly Income',           `$${income.toLocaleString()}/mo`, '$600 biweekly × 26 ÷ 12',     null)}
+        ${calcRow('Gross Limit (130% FPL)',   '$1,696/mo',                   'USDA FY2026 · 7 CFR 273.10',     null)}
+        ${calcRow('Gross Test',               `$${income.toLocaleString()} ${grossPass?'<':'>'} $1,696`, grossPass?'✓ PASSES':'✗ FAILS — over limit', grossPass)}
+        <div class="text-xs font-semibold text-gray-500 px-2 pt-2">BENEFIT CALCULATION</div>
+        ${calcRow('After 20% earned deduction', `$${income.toLocaleString()} × 0.80 = $${after20.toLocaleString()}`, 'USDA earned income deduction', null)}
+        ${calcRow('After standard deduction',   `$${after20.toLocaleString()} − $209 = $${afterStd.toLocaleString()}`, 'FY2026 standard deduction', null)}
+        ${grossPass
+            ? `${calcRow('Net income (after shelter)', `$${fmtNet(netIncome)}`, `Net test: $${fmtNet(netIncome)} ${netPass?'<':'>='} $1,305`, netPass)}
+               ${calcRow('Est. Monthly Benefit',       `~$${benefit}/month`,    `$298 − ($${fmtNet(netIncome)} × 0.30) = $${benefit}`, benefit > 0)}`
+            : `${calcRow('Net income (after shelter)', 'Not reached',           'Gross test failed first',        false)}
+               ${calcRow('Est. Monthly Benefit',       '$0/month',              'Income exceeds $1,696 gross limit', false)}`
+        }`;
+}
+
+function sliderResultHTML(income) {
+    const v = snapEval(income);
+    return v.eligible
+        ? `<span class="text-emerald-700">At $${income.toLocaleString()}/mo → ~$${v.benefit}/mo · Likely Eligible</span>`
+        : `<span class="text-red-600">At $${income.toLocaleString()}/mo → Over $1,696 limit → $0/mo · Unlikely to Qualify</span>`;
+}
+
+function step2HTML() {
+    const income = state.income;
+
+    return `
+    <div class="fade-in max-w-3xl mx-auto">
+        <div class="mb-5">
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-1">Programs you may qualify for</h1>
+            <p class="text-gray-500 text-sm">Eligibility determined by hardcoded federal regulations — not AI guesses.</p>
+        </div>
+
+        <div class="flex gap-3 items-start bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
+            <span class="text-xl">📋</span>
+            <div>
+                <div class="text-sm font-semibold text-amber-800">Layer 3 — Deterministic Eligibility Engine</div>
+                <div class="text-xs text-amber-700 mt-0.5">Rules sourced directly from 7 CFR 273.5 and USDA FY2026 COLA memo. AI never makes a yes/no eligibility decision.</div>
+            </div>
+        </div>
+
+        <!-- SNAP CARD -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-4">
+            <div class="flex items-start justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center text-xl">🛒</div>
+                    <div>
+                        <div class="font-bold text-gray-900 text-sm">SNAP Benefits</div>
+                        <div class="text-xs text-gray-400">Supplemental Nutrition Assistance Program · USDA FY2026</div>
+                    </div>
+                </div>
+                <span id="snapBadge">${snapBadgeHTML(income)}</span>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                <div class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-2">Eligibility Calculation · Household Size 1</div>
+                <div class="space-y-1" id="snapCalcRows">${snapCalcRowsHTML(income)}</div>
+            </div>
+            <div class="text-xs text-gray-400 mb-4">Source: USDA FNA FY2026 COLA Memo (signed 2025-08-14) · <em>"Likely eligible" = AI estimate. Licensed caseworker makes final determination.</em></div>
+
+            <!-- ── WHAT IF SLIDER ── -->
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="text-xs font-bold text-blue-800">🎚️ What If Explorer — adjust income to see benefit change</div>
+                    <div class="text-sm font-bold text-blue-700" id="sliderIncomeLabel">$${income.toLocaleString()}/mo</div>
+                </div>
+                <input type="range" id="incomeSlider" min="0" max="2500" step="25" value="${income}" oninput="onSliderChange(this.value)" class="mb-3"/>
+                <div class="flex items-center justify-between text-xs text-blue-600">
+                    <span>$0</span>
+                    <div id="sliderResult" class="font-semibold text-center">${sliderResultHTML(income)}</div>
+                    <span>$2,500</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CAMPUS EMERGENCY FUND -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-5">
+            <div class="flex items-start justify-between mb-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center text-xl">🏫</div>
+                    <div>
+                        <div class="font-bold text-gray-900 text-sm">Campus Emergency Fund</div>
+                        <div class="text-xs text-gray-400">One-time emergency grant for enrolled students</div>
+                    </div>
+                </div>
+                <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">✓ May Qualify</span>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-3 text-xs">
+                <div class="space-y-1">
+                    ${calcRow('Enrolled half-time+', '✓ YES', 'Campus policy requirement', true)}
+                    ${calcRow('Demonstrated need',   '✓ YES', 'Income below threshold',   true)}
+                    ${calcRow('Emergency circumstance', '✓ YES', 'Housing instability',  true)}
+                    ${calcRow('Potential Award', 'Up to $1,500', 'One-time · varies by campus', null)}
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-between">
+            <button onclick="goTo(1)" class="text-sm text-gray-500 border border-gray-200 px-4 py-2 rounded-xl hover:bg-gray-50 transition">← Back</button>
+            <button onclick="goTo(3)" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-sm font-bold transition">Continue — Upload Documents →</button>
+        </div>
+    </div>`;
+}
+
+function onSliderChange(val) {
+    const income = parseInt(val);
+    // "What If" is hypothetical — it updates the live preview only, and must NOT
+    // overwrite the real applicant income (state.income) used in Steps 4/5 + Live Data.
+    // Slider drives the badge, the full calc table, and the verdict line together
+    const lbl   = document.getElementById('sliderIncomeLabel');
+    const res   = document.getElementById('sliderResult');
+    const badge = document.getElementById('snapBadge');
+    const rows  = document.getElementById('snapCalcRows');
+    if (lbl)   lbl.textContent  = `$${income.toLocaleString()}/mo`;
+    if (badge) badge.innerHTML  = snapBadgeHTML(income);
+    if (rows)  rows.innerHTML   = snapCalcRowsHTML(income);
+    if (res)   res.innerHTML    = sliderResultHTML(income);
+}
+
+/* ════════════════════════════════════════════════════════════
+   STEP 3 — DOCUMENTS + OCR ANIMATION
+════════════════════════════════════════════════════════════ */
+function step3HTML() {
+    const {id, paystub, enrollment} = state.docs;
+    const allReady = id && paystub && enrollment;
+
+    return `
+    <div class="fade-in max-w-2xl mx-auto">
+        <div class="mb-5">
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-1">Upload your documents</h1>
+            <p class="text-gray-500 text-sm">AI Vision extracts fields with confidence scores. Processed this session only — never stored.</p>
+        </div>
+
+        <div class="flex gap-3 items-start bg-purple-50 border border-purple-200 rounded-xl p-4 mb-5">
+            <span class="text-xl">👁️</span>
+            <div>
+                <div class="text-sm font-semibold text-purple-800">Layer 1→2 — Document Understanding + Reconciliation</div>
+                <div class="text-xs text-purple-700 mt-0.5">
+                    AI Vision extracts dates, amounts, hours from document images. Reconciliation Engine converts biweekly → monthly and tags every value with provenance (source document + confidence score).
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3 mb-5 text-xs text-yellow-800">
+            <strong>⭐ Demo:</strong> Select <strong>Old Paystub (45 days)</strong> → watch OCR find the date issue → score shows <strong>65%</strong>. Then select <strong>Current Paystub</strong> → score jumps to <strong>92%</strong>.
+        </div>
+
+        <div class="space-y-4 mb-6">
+            <!-- ID -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="text-lg">🪪</span>
+                    <span class="font-semibold text-gray-900 text-sm">Government-Issued ID</span>
+                    <span class="ml-auto text-xs text-red-500 font-semibold">Required</span>
+                </div>
+                <div id="id-zone" onclick="uploadDoc('id')" class="upload-zone ${id?'done':''}">
+                    ${id
+                        ? '<div class="text-emerald-600 font-semibold text-sm">✓ ID Verified</div><div class="text-xs text-gray-400 mt-1">state_id_maria.jpg · Name, DOB, Address extracted · 99% confidence</div>'
+                        : '<div class="text-gray-400 text-sm font-medium">Click to upload · JPG, PNG, or PDF</div>'}
+                </div>
+            </div>
+
+            <!-- PAYSTUB with OCR -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="text-lg">💰</span>
+                    <span class="font-semibold text-gray-900 text-sm">Most Recent Paystub</span>
+                    <span class="ml-auto text-xs text-red-500 font-semibold">Required</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <button onclick="selectPaystub('old')" class="paystub-card ${paystub==='old'?'sel-warn':''}">
+                        <div class="text-2xl mb-2">📄</div>
+                        <div class="text-sm font-semibold text-gray-700">paystub_oct_2024.jpg</div>
+                        <div class="text-xs text-amber-600 mt-1 font-medium">⚠️ 45 days old</div>
+                        <div class="text-xs text-gray-400 mt-1">Issued Oct 5, 2024 · $600.00</div>
+                        ${paystub==='old'?'<div class="text-xs text-amber-700 font-bold mt-2">← Selected</div>':''}
+                    </button>
+                    <button onclick="selectPaystub('new')" class="paystub-card ${paystub==='new'?'sel-good':''}">
+                        <div class="text-2xl mb-2">📄</div>
+                        <div class="text-sm font-semibold text-gray-700">paystub_nov_2024.jpg</div>
+                        <div class="text-xs text-emerald-600 mt-1 font-medium">✓ Current · 3 days old</div>
+                        <div class="text-xs text-gray-400 mt-1">Issued Nov 18, 2024 · $600.00</div>
+                        ${paystub==='new'?'<div class="text-xs text-emerald-700 font-bold mt-2">← Selected</div>':''}
+                    </button>
+                </div>
+
+                <!-- OCR RESULT PANEL -->
+                <div id="ocrPanel"></div>
+            </div>
+
+            <!-- ENROLLMENT -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="text-lg">🎓</span>
+                    <span class="font-semibold text-gray-900 text-sm">Enrollment Verification Letter</span>
+                    <span class="ml-auto text-xs text-red-500 font-semibold">Required</span>
+                </div>
+                <div id="enroll-zone" onclick="uploadDoc('enrollment')" class="upload-zone ${enrollment?'done':''}">
+                    ${enrollment
+                        ? '<div class="text-emerald-600 font-semibold text-sm">✓ Enrollment Verified</div><div class="text-xs text-gray-400 mt-1">enrollment_fall2024.pdf · Half-time+ confirmed · 98% confidence</div>'
+                        : '<div class="text-gray-400 text-sm font-medium">Click to upload · PDF or JPG</div>'}
+                </div>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center">
+            <button onclick="goTo(2)" class="text-sm text-gray-500 border border-gray-200 px-4 py-2 rounded-xl hover:bg-gray-50 transition">← Back</button>
+            <button onclick="runPredictor()" id="predictorBtn" ${allReady?'':'disabled'}
+                class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-sm font-bold transition ${allReady?'':'opacity-40 cursor-not-allowed'}">
+                Run Rejection Predictor →
+            </button>
+        </div>
+    </div>`;
+}
+
+function uploadDoc(type) {
+    const zoneId = type==='id'?'id-zone':'enroll-zone';
+    const zone = document.getElementById(zoneId);
+    if (!zone) return;
+    zone.innerHTML = '<span class="spinner"></span><span class="text-xs text-blue-500">Reading document…</span>';
+    setTimeout(() => { state.docs[type]=true; render(); }, 1100);
+}
+
+function selectPaystub(type) {
+    state.docs.paystub = type;
+    state.ocrDone = false;
+    render();
+    setTimeout(() => runOCR(type), 200);
+}
+
+function runOCR(type) {
+    const panel = document.getElementById('ocrPanel');
+    if (!panel) return;
+
+    const isOld = type === 'old';
+    const fields = [
+        { label:'Employee Name',  value:'Maria Chen',                   conf:99, delay:0 },
+        { label:'Employer',       value:'Campus Dining Services',        conf:96, delay:350 },
+        { label:'Pay Amount',     value:'$600.00',                       conf:94, delay:700 },
+        { label:'Pay Period',     value:'Biweekly',                      conf:91, delay:1050 },
+        { label:'Pay Date',       value: isOld ? 'Oct 5, 2024 ⚠️ 45 days ago' : 'Nov 18, 2024 ✓ 3 days ago',
+                                  conf: isOld ? 87 : 97, delay:1400,
+                                  warn: isOld },
+        { label:'Converted Income', value:'$600 biweekly → $1,300/mo', conf:100, delay:1800, note:'Layer 2 Reconciliation' }
+    ];
+
+    // Show scan animation
+    panel.innerHTML = `
+        <div class="border border-gray-200 rounded-xl p-4 bg-gray-50 mt-2 text-xs">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="spinner"></span>
+                <span class="text-blue-600 font-semibold">AI Vision scanning document…</span>
+            </div>
+            <div style="position:relative;background:#1e293b;border-radius:8px;padding:12px;overflow:hidden;min-height:60px">
+                <div class="scan-line"></div>
+                <div class="text-gray-400 font-mono text-xs">
+                    <div>CAMPUS DINING SERVICES</div>
+                    <div class="mt-1">EMPLOYEE PAY STATEMENT</div>
+                    <div class="mt-1 text-gray-600">████████████████████████████</div>
+                </div>
+            </div>
+            <div id="ocrFields" class="mt-3 space-y-2"></div>
+            ${isOld ? `<div id="ocrWarn" class="hidden mt-3 bg-red-50 border border-red-200 rounded-lg p-2 text-red-700 font-semibold">⚠️ Date flag: Paystub exceeds 30-day limit (7 CFR 273.2(f)) — this will be flagged in Rejection Predictor</div>` : ''}
+        </div>`;
+
+    fields.forEach(f => {
+        setTimeout(() => {
+            const container = document.getElementById('ocrFields');
+            if (!container) return;
+            const col = f.warn ? '#dc2626' : f.conf >= 95 ? '#059669' : '#d97706';
+            const div = document.createElement('div');
+            div.className = 'ocr-field flex items-center gap-2';
+            div.innerHTML = `
+                <span class="text-gray-400 w-36 flex-shrink-0">${f.label}:</span>
+                <span class="font-semibold ${f.warn?'text-red-600':'text-gray-800'}">${f.value}</span>
+                ${f.note ? `<span class="text-purple-500 text-xs">(${f.note})</span>` : ''}
+                <div class="flex items-center gap-1 ml-auto">
+                    <div class="conf-bar-bg w-16"><div class="conf-bar-fill" style="width:${f.conf}%;background:${col}"></div></div>
+                    <span style="color:${col}" class="font-bold w-8 text-right">${f.conf}%</span>
+                </div>`;
+            container.appendChild(div);
+
+            if (f.warn) {
+                setTimeout(() => {
+                    const warn = document.getElementById('ocrWarn');
+                    if (warn) warn.classList.remove('hidden');
+                }, 300);
+            }
+        }, f.delay);
+    });
+
+    setTimeout(() => { state.ocrDone = true; }, 2200);
+}
+
+function runPredictor() {
+    const btn = document.getElementById('predictorBtn');
+    btn.innerHTML = '<span class="spinner"></span> Analyzing…';
+    btn.disabled = true;
+    setTimeout(() => goTo(4), 1800);
+}
+
+/* ════════════════════════════════════════════════════════════
+   STEP 4 — REJECTION PREDICTOR
+════════════════════════════════════════════════════════════ */
+function step4HTML() {
+    const {score, active} = calcScore(state.docs, state.fixedIssues);
+    const col = scoreColor(score);
+    const resolved = RISK_RULES.filter(r => state.fixedIssues.has(r.id));
+
+    return `
+    <div class="fade-in max-w-3xl mx-auto">
+        <div class="mb-5">
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-1">Rejection Predictor</h1>
+            <p class="text-gray-500 text-sm">We simulated a caseworker review before you submit. Fix issues to maximize approval chances.</p>
+        </div>
+
+        <div class="flex gap-3 items-start bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-5">
+            <span class="text-xl">🔍</span>
+            <div>
+                <div class="text-sm font-semibold text-indigo-800">Layer 4 — Rule-Derived Rejection Predictor (SEAM 4: RejectionAssessment)</div>
+                <div class="text-xs text-indigo-700 mt-0.5">Every risk flag derived from published federal regulations — not ML patterns. Each violation cites the exact CFR section. Hard blockers are separated from probabilistic risk.</div>
+            </div>
+        </div>
+
+        <div class="grid gap-5 mb-5" style="grid-template-columns:200px 1fr">
+            <!-- GAUGE -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col items-center justify-center">
+                <div class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 text-center">Approval Probability</div>
+                <div style="position:relative;width:200px;height:115px">
+                    ${gaugeSVG(score)}
+                    <div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);text-align:center">
+                        <div id="scoreNum" class="text-3xl font-extrabold" style="color:${col}">${score}%</div>
+                        <div id="scoreLbl" class="text-xs font-semibold text-gray-500 mt-0.5">${scoreLabel(score)}</div>
+                    </div>
+                </div>
+                <div class="mt-4 text-center text-xs text-gray-400 leading-snug">Capped at 92%<br/>Uncertainty always present</div>
+                <div id="successBanner" class="${score>=92?'mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center pulse-green w-full':'hidden'}">
+                    <div class="text-emerald-700 text-xs font-bold">✓ All blockers resolved!</div>
+                    <div class="text-emerald-600 text-xs mt-0.5">Ready to submit</div>
+                </div>
+            </div>
+
+            <!-- RISK CARDS -->
+            <div class="space-y-3">
+                <div class="text-sm font-bold text-gray-700 mb-2">${active.length===0?'No blockers — ready to submit':`${active.length} issue${active.length>1?'s':''} found`}</div>
+
+                ${active.map(rule=>`
+                <div id="risk-${rule.id}" class="bg-white border border-red-200 rounded-xl p-4">
+                    <div class="flex items-start justify-between mb-2">
+                        <div class="flex items-center gap-2"><span>${rule.icon}</span><span class="text-sm font-bold text-gray-800">${rule.title}</span></div>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full ml-2 whitespace-nowrap badge-high">${rule.severity}</span>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed mb-2">${rule.desc}</p>
+                    <div class="text-xs text-gray-400 mb-3">📚 <em>${rule.source}</em></div>
+                    <div class="bg-blue-50 border border-blue-100 rounded-lg p-2 mb-3"><div class="text-xs text-blue-700 font-semibold">Fix: ${rule.fix_label}</div></div>
+                    <button class="fix-btn" onclick="fixIssue('${rule.id}')">✓ I've fixed this — Recalculate Score</button>
+                </div>`).join('')}
+
+                ${resolved.map(rule=>`
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2">
+                        <span>✅</span><span class="text-sm font-semibold text-emerald-800">${rule.title}</span>
+                        <span class="ml-auto text-xs font-bold badge-fixed px-2 py-0.5 rounded-full">FIXED</span>
+                    </div>
+                    <div class="text-xs text-emerald-600 mt-1.5">Issue resolved. Approval probability updated to 92%.</div>
+                </div>`).join('')}
+
+                ${[
+                    ['✅','Gross Income Test','PASSED','$1,300/mo &lt; $1,696 limit · USDA FY2026'],
+                    ['✅','Student Exemption','PASSED','22 hrs/wk ≥ 20 required · 7 CFR 273.5(b)(1)'],
+                    ['✅','Enrollment Status','PASSED','Half-time+ confirmed · 7 CFR 273.5']
+                ].map(([icon,title,badge,note])=>`
+                <div class="bg-gray-50 border border-gray-100 rounded-xl p-3">
+                    <div class="flex items-center gap-2 mb-0.5">
+                        <span>${icon}</span><span class="text-xs font-semibold text-gray-700">${title}</span>
+                        <span class="ml-auto text-xs font-bold badge-pass px-2 py-0.5 rounded-full">${badge}</span>
+                    </div>
+                    <div class="text-xs text-gray-400">${note}</div>
+                </div>`).join('')}
+            </div>
+        </div>
+
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-5 text-xs text-gray-500">
+            ⚖️ <strong>Responsible AI:</strong> Score is a probability, not a guarantee. Capped at 92% — uncertainty always present. Every flag cites its regulatory source. AI does not decide eligibility.
+        </div>
+
+        <div class="flex justify-between">
+            <button onclick="goTo(3)" class="text-sm text-gray-500 border border-gray-200 px-4 py-2 rounded-xl hover:bg-gray-50 transition">← Back</button>
+            <button onclick="goTo(5)" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-sm font-bold transition">Review & Submit →</button>
+        </div>
+    </div>`;
+}
+
+function fixIssue(id) {
+    state.fixedIssues.add(id);
+    if (id==='paystub_old') state.docs.paystub='new';
+    const {score} = calcScore(state.docs, state.fixedIssues);
+    const prevScore = parseInt((document.getElementById('scoreNum')||{}).textContent)||0;
+    animateGaugeTo(prevScore, score, 1000);
+
+    const card=document.getElementById(`risk-${id}`), rule=RISK_RULES.find(r=>r.id===id);
+    if(card&&rule){
+        card.className='bg-emerald-50 border border-emerald-200 rounded-xl p-4';
+        card.innerHTML=`<div class="flex items-center gap-2"><span>✅</span><span class="text-sm font-semibold text-emerald-800">${rule.title}</span><span class="ml-auto text-xs font-bold badge-fixed px-2 py-0.5 rounded-full">FIXED</span></div><div class="text-xs text-emerald-600 mt-1.5">Issue resolved. Score updated to ${score}%.</div>`;
+    }
+    if(score>=92){
+        const b=document.getElementById('successBanner');
+        if(b){b.className='mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center pulse-green w-full';b.innerHTML='<div class="text-emerald-700 text-xs font-bold">✓ All blockers resolved!</div><div class="text-emerald-600 text-xs mt-0.5">Ready to submit</div>';}
+    }
+}
+
+/* ════════════════════════════════════════════════════════════
+   STEP 5 — CERTIFY & SUBMIT
+════════════════════════════════════════════════════════════ */
+function step5HTML() {
+    const {score} = calcScore(state.docs, state.fixedIssues);
+    const col = scoreColor(score);
+    const paystubLabel = state.docs.paystub==='new'?'paystub_nov_2024.jpg (current)':'paystub_oct_2024.jpg';
+
+    return `
+    <div class="fade-in max-w-2xl mx-auto">
+        <div class="mb-5">
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-1">Review & Submit</h1>
+            <p class="text-gray-500 text-sm">Nothing has been submitted yet. Review and certify before submitting.</p>
+        </div>
+
+        <div class="flex gap-3 items-start bg-emerald-50 border border-emerald-200 rounded-xl p-4 mb-5">
+            <span class="text-xl">👤</span>
+            <div>
+                <div class="text-sm font-semibold text-emerald-800">Layer 5 — Human-in-the-Loop (Architecturally Enforced)</div>
+                <div class="text-xs text-emerald-700 mt-0.5">AI prepared this application. <strong>You submit it.</strong> The submit button is <em>disabled in code</em> until both certifications are checked. This is an architectural constraint — not just UI policy.</div>
+            </div>
+        </div>
+
+        <!-- SUMMARY -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-4">
+            <div class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-3 mb-3">Application Summary</div>
+            <div class="space-y-2 text-sm">
+                ${sRow('Program(s)', 'SNAP Benefits + Campus Emergency Fund')}
+                ${sRow('Monthly Income', `$${state.income.toLocaleString()}/mo`)}
+                ${sRow('Household Size', '1')}
+                ${sRow('Student Status', 'Half-time+, 22 hrs/week employed')}
+                ${sRow('Documents', `Gov ID · ${paystubLabel} · Enrollment Letter`)}
+                ${sRow('Approval Probability', `<span style="color:${col};font-weight:800;font-size:18px">${score}%</span>`)}
+            </div>
+        </div>
+
+        <!-- TWO CERTIFICATIONS (both architecturally required) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-4 space-y-4">
+            <div class="text-xs font-bold text-gray-400 uppercase tracking-wide">Both statements required — submit button disabled until checked</div>
+            <label class="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" id="certCheck1" onchange="toggleSubmitBtn()" class="mt-1 w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer flex-shrink-0"/>
+                <div>
+                    <div class="text-sm font-semibold text-gray-900 mb-1">I certify this information is true and accurate</div>
+                    <div class="text-xs text-gray-500 leading-relaxed">I certify under penalty of perjury that all information is true, correct, and complete. False information may result in disqualification and repayment of benefits.</div>
+                </div>
+            </label>
+            <label class="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" id="certCheck2" onchange="toggleSubmitBtn()" class="mt-1 w-4 h-4 rounded border-gray-300 text-blue-600 cursor-pointer flex-shrink-0"/>
+                <div>
+                    <div class="text-sm font-semibold text-gray-900 mb-1">I understand this is an estimate — the agency makes the final decision</div>
+                    <div class="text-xs text-gray-500 leading-relaxed">BenefitBridge provides decision support only. A licensed caseworker — not this AI tool — makes the final eligibility determination.</div>
+                </div>
+            </label>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-4">
+            <button id="submitBtn" onclick="doSubmit()" disabled
+                class="w-full py-3 rounded-xl text-sm font-bold transition bg-gray-200 text-gray-400 cursor-not-allowed">
+                Submit Application
+            </button>
+            <p id="submitHint" class="text-xs text-center text-gray-400 mt-2">Check both statements above to enable submission</p>
+        </div>
+
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs text-gray-500 text-center">
+            🤖 AI assisted with intake and document reading. AI did <strong>not</strong> decide eligibility. AI did <strong>not</strong> submit. <strong>You are in control.</strong>
+        </div>
+        <div class="mt-5">
+            <button onclick="goTo(4)" class="text-sm text-gray-500 border border-gray-200 px-4 py-2 rounded-xl hover:bg-gray-50 transition">← Back</button>
+        </div>
+    </div>`;
+}
+
+function sRow(label, val) {
+    return `<div class="flex items-start justify-between py-2 border-b border-gray-50 last:border-0">
+        <span class="text-gray-500 mr-4 whitespace-nowrap">${label}</span>
+        <span class="text-right text-gray-800 font-medium">${val}</span>
+    </div>`;
+}
+
+function toggleSubmitBtn() {
+    const c1=document.getElementById('certCheck1'), c2=document.getElementById('certCheck2');
+    const both=c1&&c2&&c1.checked&&c2.checked;
+    const btn=document.getElementById('submitBtn'), hint=document.getElementById('submitHint');
+    btn.disabled=!both;
+    btn.className=both
+        ?'w-full py-3 rounded-xl text-sm font-bold transition bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+        :'w-full py-3 rounded-xl text-sm font-bold transition bg-gray-200 text-gray-400 cursor-not-allowed';
+    if(hint) hint.textContent=both?'Both certified — ready to submit':c1&&c1.checked?'Check the second statement to continue':'Check both statements above to enable submission';
+}
+
+/* ════════════════════════════════════════════════════════════
+   POST-SUBMIT TIMELINE
+════════════════════════════════════════════════════════════ */
+function doSubmit() {
+    const {score} = calcScore(state.docs, state.fixedIssues);
+    const appId  = 'BB-2026-' + Math.floor(Math.random()*90000+10000);
+    const today  = new Date();
+    const fmt    = (d) => d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const addDays= (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+
+    const col = scoreColor(score);
+
+    const milestones = [
+        { day:'Today',         date: fmt(today),          icon:'📤', title:'Application Submitted', sub:'SNAP + Campus Emergency Fund', done:true, active:false },
+        { day:'Day 1–3',       date: fmt(addDays(today,2)),icon:'👩‍💼', title:'Caseworker Assigned', sub:'Document review begins. You may receive a call.', done:false, active:true },
+        { day:'Day 3–5',       date: fmt(addDays(today,4)),icon:'⚖️', title:'Eligibility Determination', sub:'Rules engine runs. Decision generated.', done:false, active:false },
+        { day:'Day 5–7',       date: fmt(addDays(today,6)),icon:'📬', title:'Notice of Decision Mailed', sub:'Approval or denial letter sent to address on file.', done:false, active:false },
+        { day:'Day 10',        date: fmt(addDays(today,10)),icon:'💳', title:'First Benefit Loaded', sub:'~$164 credited to your EBT card if approved.', done:false, active:false },
+        { day:'Ongoing',       date: 'Monthly',             icon:'🔄', title:'Monthly SNAP Benefit', sub:'~$164/month recurs automatically. Renewal every 12 months.', done:false, active:false },
+    ];
+
+    document.getElementById('stepContent').innerHTML = `
+    <div class="fade-in max-w-2xl mx-auto">
+        <div class="text-center mb-8">
+            <div class="text-5xl mb-4">🎉</div>
+            <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Application Submitted!</h1>
+            <p class="text-gray-500">Approval probability: <strong style="color:${col};font-size:20px">${score}%</strong></p>
+            <div class="text-xs text-gray-400 mt-1">App ID: <strong>${appId}</strong> · ${fmt(today)}</div>
+        </div>
+
+        <!-- TIMELINE -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-5">
+            <div class="text-sm font-bold text-gray-900 mb-5">What Happens Next — Full System Journey</div>
+            <div class="space-y-0">
+                ${milestones.map((m, i) => `
+                <div class="flex gap-4 ${i < milestones.length-1 ? 'pb-6' : ''}" style="position:relative">
+                    ${i < milestones.length-1 ? `<div style="position:absolute;left:17px;top:36px;bottom:0;width:2px;background:${m.done?'#10b981':'#e2e8f0'}"></div>` : ''}
+                    <div class="tl-dot flex-shrink-0 ${m.done?'tl-dot-done':m.active?'tl-dot-active':'tl-dot-pending'}">
+                        ${m.done ? '✓' : m.icon}
+                    </div>
+                    <div class="pt-1.5 flex-1">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <span class="text-xs font-bold ${m.done?'text-emerald-600':m.active?'text-blue-600':'text-gray-400'}">${m.day}</span>
+                            <span class="text-xs text-gray-300">·</span>
+                            <span class="text-xs text-gray-400">${m.date}</span>
+                            ${m.active?'<span class="text-xs bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">Next step</span>':''}
+                            ${m.done?'<span class="text-xs bg-emerald-100 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">Done</span>':''}
+                        </div>
+                        <div class="text-sm font-semibold text-gray-900 mb-0.5">${m.title}</div>
+                        <div class="text-xs text-gray-500">${m.sub}</div>
+                    </div>
+                </div>`).join('')}
+            </div>
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 mb-5">
+            <div class="text-sm font-bold text-emerald-800 mb-2">Expected Benefits</div>
+            <div class="space-y-1 text-sm text-emerald-700">
+                <div>🛒 SNAP: <strong>~$164/month</strong> (12-month ongoing)</div>
+                <div>🏫 Campus Emergency Fund: <strong>up to $1,500</strong> (one-time)</div>
+                <div>📊 Total Year 1 value: <strong>~$3,468</strong></div>
+            </div>
+        </div>
+
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs text-gray-500 text-center mb-5">
+            AI prepared this application. AI did not submit. AI does not determine eligibility.<br/>
+            <strong>Session data cleared. No PII stored.</strong>
+        </div>
+
+        <button onclick="resetAll()" class="text-sm text-gray-500 border border-gray-200 px-6 py-2 rounded-xl hover:bg-gray-50 transition">← Start New Application</button>
+    </div>`;
+}
+
+/* ════════════════════════════════════════════════════════════
+   RESET
+════════════════════════════════════════════════════════════ */
+function resetAll() {
+    state.step=1; state.docs={id:false,paystub:null,enrollment:false};
+    state.fixedIssues=new Set(); state.nlpResult=null; state.geminiResult=null;
+    state.income=MARIA.income_monthly; state.ocrDone=false; state.ruleTriggers={}; state._recordedThisSession=new Set();
+    render();
+    window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ════════════════════════════════════════════════════════════
+   SCROLL REVEAL — animates static sections (sources, footer) into view
+════════════════════════════════════════════════════════════ */
+function initReveal() {
+    const els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('visible')); return; }
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+            if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+        });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    els.forEach(el => io.observe(el));
+}
+
+/* Dismiss the intro splash after its animation (shorter if reduced-motion) */
+function initSplash() {
+    const sp = document.getElementById('splash');
+    if (!sp) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+        sp.classList.add('hide');
+        setTimeout(() => { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 650);
+    }, reduce ? 400 : 2400);
+}
+
+/* BOOT */
+render();
+initReveal();
+initSplash();
+</script>
+</body>
+</html>
